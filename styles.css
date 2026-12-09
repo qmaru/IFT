@@ -228,6 +228,448 @@ code {
     accent-color: var(--accent);
 }
 
+/* ---------------- Comparison studio (minimal) ---------------- */
+/* Thumbnail tabs -> wipe stage -> slider. Nothing else.          */
+
+.grid.cmp-original-hidden {
+    display: none;
+}
+
+.compare {
+    --cmp-ar: 1.6; /* overridden from JS with the displayed image's w/h */
+    --cmp-nw: 100%; /* native pixel width from JS; stage never exceeds it */
+    /* No selectable text anywhere in the controls (dragging the
+       divider/slider or scrolling the strip must never highlight) */
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    margin-bottom: 18px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+}
+
+/* One-screen layout on comparison pages: the stage flexes to fill
+   whatever height is left, so the page never needs scrolling. */
+body:has(.compare) {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+}
+
+body:has(.compare) main,
+body:has(.compare) section {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+body:has(.compare) main {
+    height: 100%;
+    padding: 14px 0 12px;
+}
+
+body:has(.compare) header {
+    flex: none;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+}
+
+body:has(.compare) h1 {
+    font-size: clamp(1.5rem, 3vw, 2.1rem);
+}
+
+body:has(.compare) section {
+    flex: 1;
+}
+
+body:has(.compare) .compare {
+    flex: 1;
+    margin-bottom: 0;
+    padding: 10px;
+}
+
+body:has(.compare) .section-heading {
+    flex: none;
+    margin-bottom: 10px;
+}
+
+body:has(.compare) .description {
+    margin-bottom: 0;
+}
+
+/* Stage column (stage + slider); sits right of the strip in
+   landscape, below it in portrait. */
+.cmp-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* Thumbnail tabs (select B; click A to swap).
+   Portrait: a single horizontally scrolling row on top.
+   Landscape: a vertically scrolling column on the left (below). */
+.cmp-strip {
+    display: flex;
+    flex: none;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding-bottom: 2px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    /* No visible scrollbar box: the strip stays exactly as wide/tall
+       as its icons on every platform; it still scrolls by wheel/touch. */
+    scrollbar-width: none;
+}
+
+.cmp-strip::-webkit-scrollbar {
+    display: none;
+}
+
+.cmp-thumb {
+    position: relative;
+    display: flex;
+    flex: 0 0 204px;
+    scroll-snap-align: start;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 6px;
+    border: 1px solid var(--border);
+    background: var(--background);
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.cmp-thumb:hover {
+    border-color: var(--accent);
+}
+
+.cmp-thumb:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+.cmp-thumb.is-b {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.cmp-thumb.is-a {
+    border-color: var(--text);
+}
+
+.cmp-thumb-text {
+    display: grid;
+    flex: 1;
+    gap: 2px;
+    min-width: 0;
+}
+
+.cmp-thumb-img {
+    display: block;
+    flex: none;
+    width: 80px;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    background: var(--surface-alt);
+}
+
+.cmp-thumb-img img {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    /* Fill the box edge-to-edge at the image's own ratio (cover
+       crops, never stretches, never letterboxes). */
+    object-fit: cover;
+}
+
+.cmp-thumb-name {
+    font-weight: 700;
+    font-size: 0.85rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Dimensions and size lines: single line, ellipsis if ever too long —
+   no continuous mid-word wrapping. */
+.cmp-thumb-size,
+.cmp-thumb-dims {
+    color: var(--muted);
+    font-size: 0.72rem;
+    line-height: 1.35;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cmp-thumb-bar {
+    display: block;
+    height: 5px;
+    background: var(--surface-alt);
+}
+
+.cmp-thumb-bar i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transition: width 200ms ease;
+}
+
+.cmp-thumb-role {
+    /* Over the thumbnail's top-left corner, clear of all text */
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    padding: 1px 7px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.cmp-thumb.is-a .cmp-thumb-role {
+    background: var(--text);
+}
+
+/* Stage: A underneath, B clipped to the right of the wipe line.
+   The wrap takes the leftover height; the stage keeps A's ratio
+   (height-driven, centred) and shrinks/grows with the viewport. */
+.cmp-stage-wrap {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    min-height: 0;
+    container-type: size;
+}
+
+.cmp-stage {
+    --pos: 50%;
+    position: relative;
+    /* Box ratio is always exactly the image ratio, as large as the
+       wrap allows (width- or height-bound) but never wider than the
+       image's native pixels: no upscaling, no invented detail. */
+    width: min(100%, calc(100vh * var(--cmp-ar)), var(--cmp-nw));
+    width: min(100%, calc(100cqh * var(--cmp-ar)), var(--cmp-nw));
+    aspect-ratio: var(--cmp-ar);
+    overflow: hidden;
+    border: 1px solid var(--text);
+    background: #171512;
+    touch-action: none;
+    cursor: pointer;
+}
+
+/* Transparency checkerboard only where it means something (Alpha page) */
+.cmp-stage.has-checker[data-bg="checker"] {
+    background-color: #d9d9d9;
+    background-image: linear-gradient(45deg, #bcbcbc 25%, transparent 25%, transparent 75%, #bcbcbc 75%),
+        linear-gradient(45deg, #bcbcbc 25%, transparent 25%, transparent 75%, #bcbcbc 75%);
+    background-position: 0 0, 12px 12px;
+    background-size: 24px 24px;
+}
+
+/* Alpha page composite backgrounds: white/black reveal how a
+   semi-transparent image blends (checker alone washes it out). */
+.cmp-stage[data-bg="white"] {
+    background: #fff;
+}
+
+.cmp-stage[data-bg="black"] {
+    background: #000;
+}
+
+.cmp-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none; /* override the global img cap (cards) */
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+.cmp-top {
+    clip-path: inset(0 0 0 var(--pos));
+}
+
+/* Non-aligned pairs: single full-frame image, no wipe controls */
+.cmp-stage[data-comparable="false"] {
+    cursor: default;
+}
+
+.cmp-stage[data-comparable="false"] .cmp-top {
+    clip-path: none;
+}
+
+/* Single-image display: the underlying A layer must not bleed
+   around B's edges. */
+.cmp-stage[data-comparable="false"] .cmp-base {
+    display: none;
+}
+
+.cmp-stage[data-comparable="false"] .tag-b {
+    right: auto;
+    left: 10px;
+}
+
+/* display:block on .cmp-slider would override the UA [hidden] rule;
+   handle/tag have no display set, so their hidden attr works as-is. */
+.cmp-slider[hidden] {
+    display: none;
+}
+
+.cmp-handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--pos);
+    width: 44px;
+    margin-left: -22px;
+    cursor: pointer;
+    z-index: 3;
+}
+
+.cmp-handle::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 3px;
+    margin-left: -1.5px;
+    background: #fff;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 0 12px rgba(0, 0, 0, 0.5);
+}
+
+.cmp-grip {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+.cmp-tag {
+    position: absolute;
+    top: 10px;
+    z-index: 2;
+    max-width: 46%;
+    padding: 4px 10px;
+    overflow: hidden;
+    background: rgba(20, 18, 15, 0.85);
+    color: #fff;
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.cmp-tag.tag-a {
+    left: 10px;
+}
+
+.cmp-tag.tag-b {
+    right: 10px;
+    background: var(--accent);
+}
+
+/* Alpha page only: composite-background switch */
+.cmp-controls {
+    display: flex;
+    flex: none;
+    justify-content: center;
+    margin-top: 8px;
+}
+
+.cmp-seg {
+    display: inline-flex;
+    height: 36px;
+    border: 1px solid var(--border);
+    background: var(--background);
+}
+
+.cmp-seg button {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 14px;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 0.88rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.cmp-seg button + button {
+    border-left: 1px solid var(--border);
+}
+
+.cmp-seg button:hover {
+    background: var(--surface-alt);
+}
+
+.cmp-seg button[aria-pressed="true"] {
+    background: var(--accent);
+    color: #fff;
+}
+
+.cmp-slider {
+    display: block;
+    flex: none;
+    /* Width is synced to the stage width from JS (ResizeObserver);
+       margin-inline:auto keeps it centred under the image. */
+    width: 100%;
+    margin: 8px auto 0;
+    accent-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cmp-thumb-bar i {
+        transition: none;
+    }
+}
+
+/* Landscape: selection column on the left, scrolling vertically
+   inside its own box; stage + slider take the remaining width. */
+@media (orientation: landscape) {
+    .compare {
+        flex-direction: row;
+    }
+
+    .cmp-strip {
+        flex-direction: column;
+        /* Column width == thumb width (204px), no slack beside the icons */
+        width: 204px;
+        margin: 0 10px 0 0;
+        padding: 0 0 2px 0;
+        overflow-x: hidden;
+        overflow-y: auto;
+        scroll-snap-type: y mandatory;
+    }
+
+    .cmp-thumb {
+        flex: none;
+        width: 100%;
+    }
+}
+
 footer {
     margin-top: 28px;
     padding-top: 16px;
@@ -245,5 +687,31 @@ footer {
     .section-heading {
         align-items: start;
         flex-direction: column;
+    }
+
+    /* Comparison pages: narrower thumbs, compact tags, and a header
+       that stays on one line so the stage keeps the height. */
+    .cmp-thumb-img {
+        width: 72px;
+    }
+
+    .cmp-tag {
+        max-width: 48%;
+        padding: 3px 7px;
+        font-size: 0.72rem;
+    }
+
+    body:has(.compare) header {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: end;
+        margin-bottom: 10px;
+        padding-bottom: 8px;
+    }
+
+    body:has(.compare) .intro {
+        flex-basis: 100%;
+        margin-top: 4px;
+        font-size: 0.85rem;
     }
 }
